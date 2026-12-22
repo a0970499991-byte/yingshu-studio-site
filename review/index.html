@@ -1,0 +1,11 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'sha256-cg/KBszE5eQh2gqoojcXUCkAJHh00CET1N75E/Xnj5k=' 'sha256-9YJIpuF+LXWbiCmrT2gHZC/ScKv5Hv/kwMm3lnXga+4=';frame-src 'self' about:;connect-src 'none';base-uri 'none';form-action 'none'">
+<title>映序 Studio ｜ 審查登入</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#153d35;font:16px/1.6 system-ui,sans-serif}main{width:min(92%,440px);margin:8vh auto;background:white;border-radius:18px;padding:32px;border-top:6px solid #166759}input,button{display:block;font:inherit;padding:11px;width:100%;border-radius:8px;border:1px solid #abc6bf;margin:5px 0 16px}button{background:#135449;color:white;cursor:pointer}button[hidden]{display:none}iframe{border:0;width:100%;height:calc(100dvh - 52px)}small{color:#476962}#leave{margin:0;border:none;border-radius:0}#note{color:#a33}</style>
+<main id="login"><b>映序 Studio　/　REVIEW</b><h1>審查室登入</h1><p>僅供虛構資料操作。請使用審查專用帳密，切勿輸入 Facebook 或正式帳密。</p>
+<label>審查帳號<input id="user" autocomplete="off" autocapitalize="none"></label>
+<label>審查密碼<input id="pass" type="password" autocomplete="off"></label>
+<button id="enter">登入審查室</button><p id="note" role="status"></p><small>瀏覽器本機解密 · 無真實社群授權 · 重新整理即重設</small></main>
+<button id="leave" hidden>結束審查並清除畫面</button><iframe hidden id="room" sandbox="allow-scripts" title="映序虛構資料審查室"></iframe></html>
