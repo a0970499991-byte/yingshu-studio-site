@@ -1,7 +1,7 @@
 'use strict'
 function checks(token,ig){
  const page='1547322701800014'
- if(ig.id!=='17841481281495111'||ig.username!=='yingshu_studio_test')return
+ if(ig.id!=='17841411281495111'||ig.username!=='yingshu_studio_test')return
  const box=document.getElementById('checks'),result=document.getElementById('report')
  box.hidden=false
  const get=async(path,key=token)=>{
