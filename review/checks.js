@@ -44,10 +44,20 @@ function checks(token,ig){
     await run('Facebook 影片',async()=>count(await fb('videos?fields=id&limit=25')))
     await run('Instagram 媒體',async()=>count(await insta('media?fields=id&limit=25')))
    }else if(i===1){
-    for(const [label,load] of [['Facebook',()=>fb('posts?fields=id,comments.limit(10){id}&limit=10')],['Instagram',()=>insta('media?fields=id,comments.limit(10){id}&limit=10')]]){
+    for(const [label,load] of [['Facebook',()=>fb('posts?fields=id&limit=10')],['Instagram',()=>insta('media?fields=id&limit=10')]]){
      await run(label,async()=>{
       const r=await load()
-      return count(r)+' 則內容 · '+(!r.data.length?'沒有可驗收留言的貼文':r.data.every(a=>Array.isArray(a.comments?.data))?'樣本留言 '+r.data.reduce((n,a)=>n+a.comments.data.length,0):'留言欄位未回傳')
+      if(!r.data?.length)return '沒有可驗收留言的貼文'
+      let num=0,identified=0
+      for(const post of r.data.slice(0,10)){
+       if(!pt||!/^\d+(_\d+)?$/.test(post.id))throw Error()
+       const comments=await get(post.id+'/comments?fields=id,from{id}&limit=25',pt)
+       if(!Array.isArray(comments.data))throw Error()
+       num+=comments.data.length
+       identified+=comments.data.filter(c=>c.from?.id).length
+      }
+      return count(r)+' 則內容 · 樣本留言 '+num+' · 可識別 '+identified
+
      })
     }
    }else if(i===2){
@@ -56,7 +66,7 @@ function checks(token,ig){
     await run('Facebook 影片端點（唯讀）',async()=>count(await fb('videos?fields=id&limit=1'))+' 筆樣本')
     await run('Facebook 粉專身分',async()=>{const a=await fb('?fields=id');return a.id===page?'相符':'無法確認'})
     await run('Instagram 發布配額',async()=>{
-     const a=(await insta('content_publishing_limit?fields=quota_usage,config')).data[0]
+     const a=(await get(ig.id+'/content_publishing_limit?fields=quota_usage,config',token)).data[0]
      if(typeof a.quota_usage!=='number')throw Error()
      return '已用 '+a.quota_usage+' / '+(a.config?.quota_total??'未知')
     })
