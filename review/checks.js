@@ -11,7 +11,7 @@ function checks(token,ig){
   return json
  }
  const names=['流量洞察','留言','私訊','影片發布資格']
- const scopes=[['read_insights','instagram_manage_insights'],['pages_read_user_content','pages_manage_engagement','instagram_manage_comments'],['pages_messaging','instagram_manage_messages'],['pages_manage_posts','instagram_content_publish']]
+ const scopes=[['read_insights','instagram_manage_insights'],['pages_read_engagement','pages_read_user_content','pages_manage_engagement','instagram_manage_comments'],['pages_messaging','instagram_manage_messages'],['pages_manage_posts','instagram_content_publish']]
  const buttons=Array.from(box.querySelectorAll('button'))
  const count=x=>{if(!Array.isArray(x.data))throw Error();return x.data.length+(x.paging?.next?' 以上':'')}
  const metric=x=>{
@@ -48,15 +48,23 @@ function checks(token,ig){
      await run(label,async()=>{
       const r=await load()
       if(!r.data?.length)return '沒有可驗收留言的貼文'
-      let num=0,identified=0
+      let num=0,identified=0,diag=''
       for(const post of r.data.slice(0,10)){
        if(!pt||!/^\d+(_\d+)?$/.test(post.id))throw Error()
        const comments=await get(post.id+'/comments?fields=id,from{id}&limit=25',pt)
        if(!Array.isArray(comments.data))throw Error()
+       const sample=comments.data[0]
+       if(label==='Facebook'&&!diag&&sample&&/^\d+(_\d+)?$/.test(sample.id)){
+        const state=x=>!x?'無匹配':x.from?.id?'有 ID':!Object.hasOwn(x,'from')?'缺 from':x.from==null?'from 為空':'缺 ID'
+        const check=async fn=>{try{return state(await fn())}catch(e){return e.message.startsWith('HTTP ')?e.message:'查詢失敗'}}
+        const plain=await check(async()=>(await get(post.id+'/comments?fields=id,from&limit=25',pt)).data.find(x=>x.id===sample.id))
+        const direct=await check(async()=>{const x=await get(sample.id+'?fields=id,from{id}',pt);return x.id===sample.id?x:null})
+        diag='\nFacebook 同一則留言 · 展開欄位 '+state(sample)+' · 原欄位 '+plain+' · 單筆 '+direct
+       }
        num+=comments.data.length
        identified+=comments.data.filter(c=>c.from?.id).length
       }
-      return count(r)+' 則內容 · 樣本留言 '+num+' · 可識別 '+identified
+      return count(r)+' 則內容 · 樣本留言 '+num+' · 可識別 '+identified+diag
 
      })
     }
