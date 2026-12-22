@@ -7,11 +7,11 @@ function checks(token,ig){
  const get=async(path,key=token)=>{
   const r=await fetch('https://graph.facebook.com/v25.0/'+path,{method:'GET',headers:{Authorization:'Bearer '+key},redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)})
   const json=await r.json()
-  if(!r.ok||json.error)throw Error('HTTP '+r.status+' · Meta #'+Number(json.error?.code)+(/permission|granted|access to/i.test(json.error?.message||'')?' 權限不足':/metric/i.test(json.error?.message||'')?' 指標不適用':''))
+  if(!r.ok||json.error)throw Error('HTTP '+r.status+' · Meta #'+Number(json.error?.code)+(Number(json.error?.code)===190?' 登入憑證失效，請重新授權':/permission|granted|access to/i.test(json.error?.message||'')?' 權限不足':/metric/i.test(json.error?.message||'')?' 指標不適用':''))
   return json
  }
  const names=['流量洞察','留言','私訊','影片發布資格']
- const scopes=[['read_insights','instagram_manage_insights'],['pages_read_engagement','pages_read_user_content','pages_manage_engagement','instagram_manage_comments'],['pages_messaging','instagram_manage_messages'],['pages_manage_posts','instagram_content_publish']]
+ const scopes=[['read_insights','instagram_manage_insights'],['pages_read_engagement','pages_read_user_content','pages_manage_engagement','instagram_manage_comments'],['pages_messaging','instagram_manage_messages','instagram_basic','pages_show_list','pages_read_engagement','business_management'],['pages_manage_posts','instagram_content_publish']]
  const buttons=Array.from(box.querySelectorAll('button'))
  const count=x=>{if(!Array.isArray(x.data))throw Error();return x.data.length+(x.paging?.next?' 以上':'')}
  const metric=x=>{
@@ -70,6 +70,7 @@ function checks(token,ig){
     }
    }else if(i===2){
     for(const [label,platform] of [['Facebook','messenger'],['Instagram','instagram']])await run(label,async()=>count(await fb('conversations?platform='+platform+'&fields=id&limit=25'))+' 筆對話（僅計數）')
+    if(rows.some(row=>row.startsWith('Instagram　0 筆')))rows.push('IG API 可見對話為零，無法推定原生收件匣為空。請核對應用程式角色和訊息存取。')
    }else{
     await run('Facebook 影片端點（唯讀）',async()=>count(await fb('videos?fields=id&limit=1'))+' 筆樣本')
     await run('Facebook 粉專身分',async()=>{const a=await fb('?fields=id');return a.id===page?'相符':'無法確認'})

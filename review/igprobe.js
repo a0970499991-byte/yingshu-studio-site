@@ -88,14 +88,15 @@ function checks(token,ig){
   return x
  }
  const inspectOne=async i=>{
-  const p=await req(page+'?fields=id,access_token,tasks',token)
+  const p=await req(page+'?fields=id,access_token',token)
   if(!p.access_token||p.id!==page)throw 1
   const pt=p.access_token, me=await req('me?fields=id,instagram_business_account{id}',pt)
   if(me.id!==page||me.instagram_business_account?.id!==ig.id)throw 2
   const grants=await req('me/permissions?limit=100',token)
+  try{p.tasks=(await req('me/accounts?fields=id,tasks&limit=100&filtering='+encodeURIComponent(JSON.stringify([{field:'id',operator:'EQUAL',value:page}])),token)).data.find(a=>a.id===page)?.tasks}catch(e){p.taskError=Number(e)}
   const roles=['instagram_basic','instagram_manage_messages','pages_read_engagement','pages_show_list','business_management']
   const stats=roles.map(n=>n+' · '+(grants.data.find(g=>g.permission===n)?.status||'未列出'))
-  stats.push('專頁與 IG 身分相符 · MESSAGING '+(p.tasks?.includes('MESSAGING')?'具備':'未列出'))
+  stats.push('專頁與 IG 身分相符 · MESSAGING '+(p.tasks?.includes('MESSAGING')?'具備':p.taskError?'無法查詢 #'+p.taskError:'未列出'))
   const hits=new Map()
   for(const [label,path] of [['粉專',page],['IG',ig.id],['主要',page],['其他',page],['要求',page]]){
     try{
