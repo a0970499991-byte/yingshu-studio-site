@@ -1,0 +1,14 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action https://www.facebook.com; style-src 'unsafe-inline'; script-src 'self' https://connect.facebook.net; frame-src https://www.facebook.com https://staticxx.facebook.com; connect-src https://graph.facebook.com https://www.facebook.com https://connect.facebook.net; img-src data: https://www.facebook.com">
+<title>映序 Studio ｜ Meta 測試資產授權</title>
+<style>body{font:17px/1.7 system-ui;background:#f5f5ef;color:#183e36;margin:auto;max-width:660px;padding:5%}main{background:white;border-radius:16px;padding:5%;border-top:6px solid #166759}button{padding:12px;background:#16584e;border:0;color:white;font:inherit;border-radius:9px;margin:6px 4px 0 0;cursor:pointer}button:disabled{opacity:.5}output{display:block;white-space:pre-line;margin:18px 0;background:#f0f5f1;padding:16px}small{color:#566c61}input{width:18px;height:18px}h1{font-size:26px}</style>
+<main><b>映序 Studio　/　真實授權</b><h1>連結 Facebook 與 Instagram</h1>
+<p>僅限專用測試帳號。請先在獨立的瀏覽器設定檔登入測試用戶，且只勾選一個測試粉專及其 Instagram 專業帳號。若看到正式商家資產，請取消。</p>
+<label><input id="test" type="checkbox"> 我確認使用專用測試帳號與虛構資產</label>
+<p><button id="load" disabled>載入 Meta 官方登入</button><button id="login" disabled>使用 Facebook 授權</button></p>
+<output id="status" aria-live="polite">尚未連線。此頁不會讀取模擬資料或正式資料庫。</output>
+<button id="clear">清除畫面並關閉連線</button>
+<p><small>透過 Meta 官方 SDK 讀取所選粉專與關聯 IG 的名稱，不讀取私訊或留言，不發文。權杖只供本頁暫時使用。關閉頁面不會撤銷 Meta 授權。</small></p></main>
+<script src="authorize.js"></script></html>
