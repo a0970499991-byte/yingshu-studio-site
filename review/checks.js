@@ -7,7 +7,7 @@ function checks(token,ig){
  const get=async(path,key=token)=>{
   const r=await fetch('https://graph.facebook.com/v25.0/'+path,{method:'GET',headers:{Authorization:'Bearer '+key},redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)})
   const json=await r.json()
-  if(!r.ok||json.error)throw Error('HTTP '+r.status+' · Meta #'+Number(json.error?.code))
+  if(!r.ok||json.error)throw Error('HTTP '+r.status+' · Meta #'+Number(json.error?.code)+(/permission|granted|access to/i.test(json.error?.message||'')?' 權限不足':/metric/i.test(json.error?.message||'')?' 指標不適用':''))
   return json
  }
  const names=['流量洞察','留言','私訊','影片發布資格']
@@ -23,21 +23,21 @@ function checks(token,ig){
   const rows=[names[i]+'　·　Meta Graph API v25.0　·　GET']
   const render=()=>{result.textContent=rows.join('\n')}
   render()
-  const run=async(label,fn)=>{try{rows.push(label+'　'+await fn())}catch(e){rows.push(label+'　'+(/^HTTP \d+ · Meta #\d+$/.test(e.message)?e.message:'未能核實'))}render()}
+  const run=async(label,fn)=>{try{rows.push(label+'　'+await fn())}catch(e){rows.push(label+'　'+(/^HTTP \d+ · Meta #\d+/.test(e.message)?e.message:'未能核實'))}render()}
   try{
    await run('登入權限',async()=>{
     const grants=(await get('me/permissions?limit=100')).data
     return scopes[i].map(s=>s+' '+(grants.find(g=>g.permission===s)?.status||'未列出')).join(' · ')
    })
-   let pt,tasks
+   let pt
    await run('測試粉專',async()=>{
-    const a=await get(page+'?fields=id,access_token,tasks')
+    const a=await get(page+'?fields=id,access_token')
     if(a.id!==page||!a.access_token)throw Error()
-    pt=a.access_token;tasks=a.tasks
+    pt=a.access_token
     return '已取得專頁授權'
    })
-   const fb=path=>{if(!pt)throw Error();return get(page+'/'+path,pt)}
-   const insta=path=>get(ig.id+'/'+path)
+   const fb=path=>{if(!pt)throw Error();return get(page+(path.startsWith('?')?'':'/')+path,pt)}
+   const insta=path=>get(ig.id+'/'+path,pt||token)
    if(i===0){
     await run('Facebook 過去一日',async()=>metric(await fb('insights?metric=page_post_engagements&period=day&date_preset=yesterday')))
     await run('Instagram 過去一日',async()=>metric(await insta('insights?metric=views&period=day&metric_type=total_value&since='+Math.floor(Date.now()/1000-86400)+'&until='+Math.floor(Date.now()/1000))))
@@ -53,7 +53,8 @@ function checks(token,ig){
    }else if(i===2){
     for(const [label,platform] of [['Facebook','messenger'],['Instagram','instagram']])await run(label,async()=>count(await fb('conversations?platform='+platform+'&fields=id&limit=25'))+' 筆對話（僅計數）')
    }else{
-    rows.push('Facebook CREATE_CONTENT　'+(Array.isArray(tasks)?tasks.includes('CREATE_CONTENT')?'具備':'未列出':'未回傳'))
+    await run('Facebook 影片端點（唯讀）',async()=>count(await fb('videos?fields=id&limit=1'))+' 筆樣本')
+    await run('Facebook 粉專身分',async()=>{const a=await fb('?fields=id');return a.id===page?'相符':'無法確認'})
     await run('Instagram 發布配額',async()=>{
      const a=(await insta('content_publishing_limit?fields=quota_usage,config')).data[0]
      if(typeof a.quota_usage!=='number')throw Error()

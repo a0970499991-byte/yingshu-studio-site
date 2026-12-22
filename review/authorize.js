@@ -1,7 +1,7 @@
 'use strict'
 const el=id=>document.getElementById(id)
 const show=text=>{el('status').textContent=text}
-const config='1532926248763034'
+const configs={read:'1532926248763034',support:'1723243932838043',publish:'2397521767733885'}
 const version='v25.0'
 el('test').onchange=()=>{el('load').disabled=!el('test').checked}
 el('clear').onclick=()=>location.replace(location.pathname)
@@ -36,6 +36,7 @@ async function inspect(token){
 el('login').onclick=()=>{
  if(!el('test').checked||!window.FB)return
  el('login').disabled=true
+ el('purpose').disabled=true
  show('等待官方授權…')
  window.FB.login(result=>{
   if(!result?.authResponse?.accessToken){
@@ -43,5 +44,5 @@ el('login').onclick=()=>{
    return
   }
   inspect(result.authResponse.accessToken).catch(()=>show('無法確認測試資產，請檢查應用程式角色和權限。'))
- },{config_id:config})
+ },{config_id:configs[el('purpose').value]||configs.read})
 }
