@@ -20,17 +20,16 @@ el('load').onclick=()=>{
  document.head.append(sdk)
 }
 async function inspect(token){
- const q=new URLSearchParams({fields:'id,name,instagram_business_account{id,username}',limit:'2'})
- const response=await fetch('https://graph.facebook.com/'+version+'/me/accounts?'+q,{
+ const q=new URLSearchParams({fields:'id,name,instagram_business_account{id,username}'})
+ const response=await fetch('https://graph.facebook.com/'+version+'/1547322701800014?'+q,{
   method:'GET',headers:{Authorization:'Bearer '+token},credentials:'omit',cache:'no-store',
   redirect:'error',signal:AbortSignal.timeout(15000)
  })
  if(!response.ok)throw Error()
- const {data,paging}=await response.json()
- if(!Array.isArray(data)||!data.length)return show('未取得測試粉專。請確認角色和粉專授權。')
- if(data.length!==1||paging?.next)return show('取得多個資產，已停止。請改用只管理一個測試粉專的帳號。')
- const page=data[0],ig=page.instagram_business_account
- if(!page.id||!page.name)throw Error()
+ const page=await response.json()
+ if(page?.id!=='1547322701800014'||page.name!=='映序 Studio 測試中心')return show('測試粉專不符，已停止。')
+ const ig=page.instagram_business_account
+ if(ig && (!ig.id || ig.username!=='yingshu_studio_test'))return show('測試 IG 不符，已停止。')
  show('Facebook 已授權 · '+page.name+'\n'+(ig?.id&&ig?.username?'Instagram 已連結 · @'+ig.username:'尚未取得 Instagram 專業帳號，請檢查與測試粉專的連結及授權。'))
 }
 el('login').onclick=()=>{
