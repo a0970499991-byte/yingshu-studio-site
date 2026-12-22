@@ -1,0 +1,66 @@
+'use strict'
+function checks(token,ig){
+ const page='1547322701800014'
+ if(ig.id!=='17841481281495111'||ig.username!=='yingshu_studio_test')return
+ const box=document.getElementById('checks'),result=document.getElementById('report')
+ box.hidden=false
+ const get=async(path,key=token)=>{
+  const r=await fetch('https://graph.facebook.com/v25.0/'+path,{method:'GET',headers:{Authorization:'Bearer '+key},redirect:'error',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)})
+  const json=await r.json()
+  if(!r.ok||json.error)throw Error('HTTP '+r.status+' · Meta #'+Number(json.error?.code))
+  return json
+ }
+ const names=['流量洞察','留言','私訊','影片發布資格']
+ const scopes=[['read_insights','instagram_manage_insights'],['pages_read_user_content','pages_manage_engagement','instagram_manage_comments'],['pages_messaging','instagram_manage_messages'],['pages_manage_posts','instagram_content_publish']]
+ const buttons=Array.from(box.querySelectorAll('button'))
+ const count=x=>{if(!Array.isArray(x.data))throw Error();return x.data.length+(x.paging?.next?' 以上':'')}
+ const metric=x=>{
+  const m=x.data?.[0],v=m?.total_value?.value??m?.values?.at(-1)?.value
+  return typeof v==='number'?m.name+' = '+v:'API 成功，尚無數值'
+ }
+ buttons.forEach((button,i)=>button.onclick=async()=>{
+  buttons.forEach(b=>b.disabled=true)
+  const rows=[names[i]+'　·　Meta Graph API v25.0　·　GET']
+  const render=()=>{result.textContent=rows.join('\n')}
+  render()
+  const run=async(label,fn)=>{try{rows.push(label+'　'+await fn())}catch(e){rows.push(label+'　'+(/^HTTP \d+ · Meta #\d+$/.test(e.message)?e.message:'未能核實'))}render()}
+  try{
+   await run('登入權限',async()=>{
+    const grants=(await get('me/permissions?limit=100')).data
+    return scopes[i].map(s=>s+' '+(grants.find(g=>g.permission===s)?.status||'未列出')).join(' · ')
+   })
+   let pt,tasks
+   await run('測試粉專',async()=>{
+    const a=await get(page+'?fields=id,access_token,tasks')
+    if(a.id!==page||!a.access_token)throw Error()
+    pt=a.access_token;tasks=a.tasks
+    return '已取得專頁授權'
+   })
+   const fb=path=>{if(!pt)throw Error();return get(page+'/'+path,pt)}
+   const insta=path=>get(ig.id+'/'+path)
+   if(i===0){
+    await run('Facebook 過去一日',async()=>metric(await fb('insights?metric=page_post_engagements&period=day&date_preset=yesterday')))
+    await run('Instagram 過去一日',async()=>metric(await insta('insights?metric=views&period=day&metric_type=total_value&since='+Math.floor(Date.now()/1000-86400)+'&until='+Math.floor(Date.now()/1000))))
+    await run('Facebook 影片',async()=>count(await fb('videos?fields=id&limit=25')))
+    await run('Instagram 媒體',async()=>count(await insta('media?fields=id&limit=25')))
+   }else if(i===1){
+    for(const [label,load] of [['Facebook',()=>fb('posts?fields=id,comments.limit(10){id}&limit=10')],['Instagram',()=>insta('media?fields=id,comments.limit(10){id}&limit=10')]]){
+     await run(label,async()=>{
+      const r=await load()
+      return count(r)+' 則內容 · '+(!r.data.length?'沒有可驗收留言的貼文':r.data.every(a=>Array.isArray(a.comments?.data))?'樣本留言 '+r.data.reduce((n,a)=>n+a.comments.data.length,0):'留言欄位未回傳')
+     })
+    }
+   }else if(i===2){
+    for(const [label,platform] of [['Facebook','messenger'],['Instagram','instagram']])await run(label,async()=>count(await fb('conversations?platform='+platform+'&fields=id&limit=25'))+' 筆對話（僅計數）')
+   }else{
+    rows.push('Facebook CREATE_CONTENT　'+(Array.isArray(tasks)?tasks.includes('CREATE_CONTENT')?'具備':'未列出':'未回傳'))
+    await run('Instagram 發布配額',async()=>{
+     const a=(await insta('content_publishing_limit?fields=quota_usage,config')).data[0]
+     if(typeof a.quota_usage!=='number')throw Error()
+     return '已用 '+a.quota_usage+' / '+(a.config?.quota_total??'未知')
+    })
+    rows.push('未上傳、未建立容器、未發布。配額與權限無法證明發布成功。')
+   }
+  }finally{render();buttons.forEach(b=>b.disabled=false)}
+ })
+}

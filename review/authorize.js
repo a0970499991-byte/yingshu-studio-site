@@ -30,6 +30,7 @@ async function inspect(token){
  if(page?.id!=='1547322701800014'||page.name!=='映序 Studio 測試中心')return show('測試粉專不符，已停止。')
  const ig=page.instagram_business_account
  if(ig && (!ig.id || ig.username!=='yingshu_studio_test'))return show('測試 IG 不符，已停止。')
+ if(ig && typeof checks==='function')checks(token,ig)
  show('Facebook 已授權 · '+page.name+'\n'+(ig?.id&&ig?.username?'Instagram 已連結 · @'+ig.username:'尚未取得 Instagram 專業帳號，請檢查與測試粉專的連結及授權。'))
 }
 el('login').onclick=()=>{
