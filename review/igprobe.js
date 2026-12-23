@@ -119,7 +119,7 @@ function checks(token,ig){
   return decide(m.message,[rule]).reply===reply?{id:m.id,sender:m.from.id,pt}:null
  }
  el('checks').hidden=false
- let candidate=null,used=false
+ let candidate=null,used=true
  el('scan').onclick=async()=>{
   el('once').disabled=el('scan').disabled=true
   candidate=null
@@ -129,16 +129,5 @@ function checks(token,ig){
    el('once').disabled=used||!candidate
   }catch(e){el('ack').textContent='無法驗證 #'+Number(e)}
   el('scan').disabled=false
- }
- el('once').onclick=async()=>{
-  if(used||!candidate)return
-  used=true
-  el('once').disabled=el('scan').disabled=true
-  try{
-   const m=await inspectOne(1)
-   if(!m||m.id!==candidate.id||m.sender!==candidate.sender||Date.now()<mins[1]||Date.now()>=mins[1]+23*3600000)throw 3
-   const a=await req(ig.id+'/messages',m.pt,{recipient:{id:m.sender},message:{text:reply}})
-   el('ack').textContent=a.message_id?'Instagram · Meta 已接收一次':'未確認，不重試'
-  }catch(e){el('ack').textContent='未確認，不重試 #'+Number(e)}
  }
 }
