@@ -41,13 +41,17 @@ async function read(user){
    if(!isIG){
     const f=await get(user,page,{fields:'id,access_token'})
     need(f.id===page&&f.access_token)
-    p.access_token=f.access_token
-    phase='確認 ANALYZE 任務'
-    const t=await get(user,page,{fields:'id,tasks'})
-    need(t.id===page);p.tasks=t.tasks
+    p.access_token=f.access_token;p.tasks=[]
+    phase='核對測試中心分析任務'
+    try{
+     const accounts=await get(user,'me/accounts',{fields:'id,tasks',limit:'100'})
+     const matched=accounts.data.filter(x=>x.id===page)
+     if(matched.length===1&&Array.isArray(matched[0].tasks))p.tasks=matched[0].tasks
+    }catch{}
+    detail='' 
    }
    const token=isIG?user:p.access_token
-   need(token&&(isIG||p.tasks?.includes('ANALYZE')))
+   need(token)
    phase=label+" 影片清單";const list=await get(token,isIG?ig+'/media':page+'/published_posts',{fields:isIG?'id,media_type,timestamp':'id,created_time,attachments{media_type,target}',limit:'25'})
    need(Array.isArray(list.data)&&list.data.length<=25)
    const ids=new Map()
@@ -56,16 +60,20 @@ async function read(user){
     else for(const a of item.attachments?.data||[])if(a.media_type==='video')ids.set(a.target?.id,item.created_time)
    }
    lines.push(label+' 首批辨識 '+ids.size+' 支影片'+(ids.size?'':'，觀看次數無法驗收'))
+
+   if(!isIG&&ids.size&&!(Array.isArray(p.tasks)&&p.tasks.includes('ANALYZE'))){
+    lines.push('Facebook 分析任務未核實，未讀取觀看次數');continue
+   }
    const metric=isIG?'views':'total_video_views'
    for(const [id,time] of [...ids].slice(0,10)){
     need(typeof id==='string'&&/^\d{1,32}$/.test(id))
-    const title=new Date(time).toISOString().slice(0,10)+' · 末六碼 '+id.slice(-6)
+    const title=new Date(time).toISOString()+' · 48h '+new Date(Date.parse(time)+172800000).toISOString()+' · 末六碼 '+id.slice(-6)
     try{
-     const v=await get(token,id+(isIG?'/insights':'/video_insights'),{metric})
+     detail='';const v=await get(token,id+(isIG?'/insights':'/video_insights'),{metric})
      const m=v.data?.[0],n=m?.values?.[0]?.value
      need(v.data.length===1&&m.name===metric&&m.period==='lifetime'&&m.id===id+'/insights/'+metric+'/lifetime'&&m.values.length===1&&Number.isSafeInteger(n)&&n>=0)
      lines.push(title+' · '+metric+' = '+n)
-    }catch{lines.push(title+' · 觀看次數未核實')}
+    }catch{lines.push(title+' · 觀看次數未核實'+detail)}
    }
   }catch{lines.push(phase+' 未核實'+detail)}
  }
