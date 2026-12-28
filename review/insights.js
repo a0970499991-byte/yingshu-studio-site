@@ -1,0 +1,75 @@
+'use strict'
+const el=id=>document.getElementById(id),show=x=>el('status').textContent=x
+const page='1547322701800014',ig='17841411281495111'
+const safe=()=>location.href==='https://a0970499991-byte.github.io/yingshu-studio-site/review/insights.html'&&window.top===window&&el('test').checked
+const need=x=>{if(!x)throw Error()}
+let ended=false,used=false
+window.onpagehide=()=>{ended=true;show('已結束')}
+el('clear').onclick=()=>{ended=true;location.replace(location.pathname)}
+el('test').onchange=()=>el('load').disabled=!safe()
+el('load').onclick=()=>{
+ if(!safe())return
+ el('load').disabled=el('test').disabled=true
+ const s=document.createElement('script')
+ s.src='https://connect.facebook.net/zh_TW/sdk.js'
+ s.onerror=()=>show('SDK 載入失敗')
+ window.fbAsyncInit=()=>{
+  window.FB.init({appId:'1544115784249761',version:'v25.0',status:false,cookie:false,xfbml:false,autoLogAppEvents:false})
+  el('login').disabled=false;show('僅選測試中心與測試 IG。若其他資產會變動，請取消。')
+ }
+ document.head.append(s)
+}
+async function read(user){
+ const stop=Date.now()+120000
+ const get=async(token,path,params)=>{
+  need(safe()&&!ended&&Date.now()<stop)
+  const r=await fetch('https://graph.facebook.com/v25.0/'+path+'?'+new URLSearchParams(params),{method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
+  need(r.ok);const v=await r.json();need(!ended&&v&&!v.error);return v
+ }
+ const grants=await get(user,'me/permissions',{limit:'100'})
+ const missing='pages_show_list pages_read_engagement pages_manage_engagement read_insights instagram_basic instagram_manage_insights'.split(' ').filter(p=>!grants.data.some(x=>x.permission===p&&x.status==='granted'))
+ if(missing.length)return show('未確認授權，停止讀取：'+missing.join(', '))
+ const p=await get(user,page,{fields:'id,access_token,tasks,instagram_business_account{id,username}'})
+ need(p.id===page&&p.instagram_business_account?.id===ig&&p.instagram_business_account.username==='yingshu_studio_test')
+ const lines=['測試中心兩個帳號相符。僅顯示本次首批資料。']
+ for(const isIG of [false,true]){
+  const label=isIG?'Instagram':'Facebook'
+  try{
+   const token=isIG?user:p.access_token
+   need(token&&(isIG||p.tasks?.includes('ANALYZE')))
+   const list=await get(token,isIG?ig+'/media':page+'/published_posts',{fields:isIG?'id,media_type,timestamp':'id,created_time,attachments{media_type,target}',limit:'25'})
+   need(Array.isArray(list.data)&&list.data.length<=25)
+   const ids=new Map()
+   for(const item of list.data){
+    if(isIG){need(item.media_type);if(item.media_type==='VIDEO')ids.set(item.id,item.timestamp)}
+    else for(const a of item.attachments?.data||[])if(a.media_type==='video')ids.set(a.target?.id,item.created_time)
+   }
+   lines.push(label+' 首批辨識 '+ids.size+' 支影片'+(ids.size?'':'，觀看次數無法驗收'))
+   const metric=isIG?'views':'total_video_views'
+   for(const [id,time] of [...ids].slice(0,10)){
+    need(typeof id==='string'&&/^\d{1,32}$/.test(id))
+    const title=new Date(time).toISOString().slice(0,10)+' · 末六碼 '+id.slice(-6)
+    try{
+     const v=await get(token,id+(isIG?'/insights':'/video_insights'),{metric})
+     const m=v.data?.[0],n=m?.values?.[0]?.value
+     need(v.data.length===1&&m.name===metric&&m.period==='lifetime'&&m.id===id+'/insights/'+metric+'/lifetime'&&m.values.length===1&&Number.isSafeInteger(n)&&n>=0)
+     lines.push(title+' · '+metric+' = '+n)
+    }catch{lines.push(title+' · 觀看次數未核實')}
+   }
+  }catch{lines.push(label+' 清單或分析權限未核實')}
+ }
+ if(!ended)show(lines.join('\n'))
+}
+el('login').onclick=()=>{
+ if(!safe()||used||ended)return
+ used=true;el('login').disabled=true;show('等待本人授權')
+ const deadline=Date.now()+300000
+ let consumed=false
+ window.FB.login(r=>{
+  if(consumed||ended)return
+  consumed=true
+  if(!safe()||Date.now()>=deadline||r?.status!=='connected'||!r.authResponse?.accessToken)return show('未完成有效授權')
+  show('核對權限及測試帳號中')
+  return read(r.authResponse.accessToken).catch(()=>{if(!ended)show('無法核實權限或測試帳號，已停止')})
+ },{config_id:'1432009482132210'})
+}
