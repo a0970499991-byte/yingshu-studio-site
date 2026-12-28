@@ -71,7 +71,10 @@ async function read(user){
     try{
      detail='';const v=await get(token,id+(isIG?'/insights':'/video_insights'),{metric})
      const m=v.data?.[0],n=m?.values?.[0]?.value
-     need(v.data.length===1&&m.name===metric&&m.period==='lifetime'&&m.id===id+'/insights/'+metric+'/lifetime'&&m.values.length===1&&Number.isSafeInteger(n)&&n>=0)
+     const validID=m?.id===id+'/insights/'+metric+'/lifetime'||(!isIG&&m?.id===id+'/video_insights/'+metric+'/lifetime')
+     const shape=String(m?.id||'').replaceAll(id,'VIDEO')
+     detail=' · 指標筆數 '+(v.data?.length??'缺')+' · '+(m?.name===metric?'指標相符':'未確認指標')+' · '+(m?.period==='lifetime'?'lifetime':'期間不符')+' · '+(/^[a-zA-Z_\/]+$/.test(shape)&&shape.startsWith('VIDEO/')?shape.slice(0,80):'無可驗識別')+' · 數值筆數 '+(m?.values?.length??'缺')+' · '+typeof n
+     need(v.data.length===1&&m.name===metric&&m.period==='lifetime'&&validID&&m.values.length===1&&Number.isSafeInteger(n)&&n>=0)
      lines.push(title+' · '+metric+' = '+n)
     }catch{lines.push(title+' · 觀看次數未核實'+detail)}
    }
