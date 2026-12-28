@@ -3,6 +3,7 @@ const el=id=>document.getElementById(id),show=x=>el('status').textContent=x
 const page='1547322701800014',ig='17841411281495111'
 const safe=()=>location.href==='https://a0970499991-byte.github.io/yingshu-studio-site/review/insights.html'&&window.top===window&&el('test').checked
 const need=x=>{if(!x)throw Error()}
+let phase="核對授權",detail=""
 let ended=false,used=false
 window.onpagehide=()=>{ended=true;show('已結束')}
 el('clear').onclick=()=>{ended=true;location.replace(location.pathname)}
@@ -24,20 +25,30 @@ async function read(user){
  const get=async(token,path,params)=>{
   need(safe()&&!ended&&Date.now()<stop)
   const r=await fetch('https://graph.facebook.com/v25.0/'+path+'?'+new URLSearchParams(params),{method:'GET',headers:{Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(12000)})
-  need(r.ok);const v=await r.json();need(!ended&&v&&!v.error);return v
+  const v=await r.json();if(!r.ok||v.error){detail=' HTTP '+r.status+(Number.isInteger(v.error?.code)?' Meta #'+v.error.code:'');throw Error()};need(!ended&&v&&!v.error);return v
  }
  const grants=await get(user,'me/permissions',{limit:'100'})
  const missing='pages_show_list pages_read_engagement pages_manage_engagement read_insights instagram_basic instagram_manage_insights'.split(' ').filter(p=>!grants.data.some(x=>x.permission===p&&x.status==='granted'))
  if(missing.length)return show('未確認授權，停止讀取：'+missing.join(', '))
- const p=await get(user,page,{fields:'id,access_token,tasks,instagram_business_account{id,username}'})
+ phase='核對測試粉專及 IG 連結'
+ const p=await get(user,page,{fields:'id,instagram_business_account{id,username}'})
  need(p.id===page&&p.instagram_business_account?.id===ig&&p.instagram_business_account.username==='yingshu_studio_test')
  const lines=['測試中心兩個帳號相符。僅顯示本次首批資料。']
  for(const isIG of [false,true]){
   const label=isIG?'Instagram':'Facebook'
   try{
+   phase=label+' 讀取粉專權杖';detail=''
+   if(!isIG){
+    const f=await get(user,page,{fields:'id,access_token'})
+    need(f.id===page&&f.access_token)
+    p.access_token=f.access_token
+    phase='確認 ANALYZE 任務'
+    const t=await get(user,page,{fields:'id,tasks'})
+    need(t.id===page);p.tasks=t.tasks
+   }
    const token=isIG?user:p.access_token
    need(token&&(isIG||p.tasks?.includes('ANALYZE')))
-   const list=await get(token,isIG?ig+'/media':page+'/published_posts',{fields:isIG?'id,media_type,timestamp':'id,created_time,attachments{media_type,target}',limit:'25'})
+   phase=label+" 影片清單";const list=await get(token,isIG?ig+'/media':page+'/published_posts',{fields:isIG?'id,media_type,timestamp':'id,created_time,attachments{media_type,target}',limit:'25'})
    need(Array.isArray(list.data)&&list.data.length<=25)
    const ids=new Map()
    for(const item of list.data){
@@ -56,7 +67,7 @@ async function read(user){
      lines.push(title+' · '+metric+' = '+n)
     }catch{lines.push(title+' · 觀看次數未核實')}
    }
-  }catch{lines.push(label+' 清單或分析權限未核實')}
+  }catch{lines.push(phase+' 未核實'+detail)}
  }
  if(!ended)show(lines.join('\n'))
 }
@@ -70,6 +81,6 @@ el('login').onclick=()=>{
   consumed=true
   if(!safe()||Date.now()>=deadline||r?.status!=='connected'||!r.authResponse?.accessToken)return show('未完成有效授權')
   show('核對權限及測試帳號中')
-  return read(r.authResponse.accessToken).catch(()=>{if(!ended)show('無法核實權限或測試帳號，已停止')})
+  return read(r.authResponse.accessToken).catch(()=>{if(!ended)show(phase+' 未核實，已停止'+detail)})
  },{config_id:'1432009482132210'})
 }
