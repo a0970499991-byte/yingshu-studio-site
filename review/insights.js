@@ -52,12 +52,12 @@ async function read(user){
    }
    const token=isIG?user:p.access_token
    need(token)
-   phase=label+" 影片清單";const list=await get(token,isIG?ig+'/media':page+'/published_posts',{fields:isIG?'id,media_type,timestamp':'id,created_time,attachments{media_type,target}',limit:'25'})
+   phase=label+" 影片清單";const list=await get(token,isIG?ig+'/media':page+'/published_posts',{fields:isIG?'id,media_type,media_product_type,timestamp':'id,created_time,permalink_url,attachments{media_type,target}',limit:'25'})
    need(Array.isArray(list.data)&&list.data.length<=25)
    const ids=new Map()
    for(const item of list.data){
-    if(isIG){need(item.media_type);if(item.media_type==='VIDEO')ids.set(item.id,item.timestamp)}
-    else for(const a of item.attachments?.data||[])if(a.media_type==='video')ids.set(a.target?.id,item.created_time)
+    if(isIG){need(item.media_type);if(item.media_type==='VIDEO'){need(!ids.has(item.id));ids.set(item.id,item)}}
+    else for(const a of item.attachments?.data||[])if(a.media_type==='video'){need(!ids.has(a.target?.id));ids.set(a.target?.id,item)}
    }
    lines.push(label+' 首批辨識 '+ids.size+' 支影片'+(ids.size?'':'，觀看次數無法驗收'))
 
@@ -65,11 +65,16 @@ async function read(user){
     lines.push('Facebook 分析任務未核實，未讀取觀看次數');continue
    }
    const metrics=isIG?['views']:['fb_reels_total_plays','blue_reels_play_count','fb_reels_replay_count','total_video_views']
-   for(const [id,time] of [...ids].slice(0,10)){
+   for(const [id,item] of [...ids].slice(0,10)){
+    const time=isIG?item.timestamp:item.created_time
+    if(isIG&&(!id.endsWith('182722')||Date.parse(time)!==Date.parse('2026-12-28T15:37:15Z')))continue
     need(typeof id==='string'&&/^\d{1,32}$/.test(id))
     const title=new Date(time).toISOString()+' · 48h '+new Date(Date.parse(time)+172800000).toISOString()+' · 末六碼 '+id.slice(-6)
     if(!isIG&&(!id.endsWith('479398')||Date.parse(time)!==Date.parse('2026-12-28T15:37:20Z')))continue
-    lines.push(title)
+    const u=!isIG&&URL.canParse(item.permalink_url)?new URL(item.permalink_url):null
+    const path=u&&u.protocol==='https:'&&['www.facebook.com','facebook.com','m.facebook.com'].includes(u.hostname)?u.pathname.replace(/\/$/,''):''
+    const kind=isIG?(item.media_product_type==='REELS'?'REELS':item.media_product_type==='FEED'?'FEED':'未識別'):(path==='/reel/'+id?'Reel 連結與 ID 相符':path.endsWith('/videos/'+id)?'一般影片連結':path.startsWith('/reel/')?'Reel 編號不符':'未識別')
+    lines.push(title+' · '+kind)
     for(const metric of metrics)try{
      detail='';const v=await get(token,id+(isIG?'/insights':'/video_insights'),{metric})
      if(Array.isArray(v.data)&&!v.data.length){lines.push(metric+' · 空清單');continue}
@@ -77,7 +82,7 @@ async function read(user){
      const validID=m?.id===id+'/insights/'+metric+'/lifetime'||(!isIG&&m?.id===id+'/video_insights/'+metric+'/lifetime')
      const shape=String(m?.id||'').replaceAll(id,'VIDEO')
      detail=' · 指標筆數 '+(v.data?.length??'缺')+' · '+(m?.name===metric?'指標相符':'未確認指標')+' · '+(m?.period==='lifetime'?'lifetime':'期間不符')+' · '+(/^[a-zA-Z_\/]+$/.test(shape)&&shape.startsWith('VIDEO/')?shape.slice(0,80):'無可驗識別')+' · 數值筆數 '+(m?.values?.length??'缺')+' · '+typeof n
-     need(v.data.length===1&&m.name===metric&&m.period==='lifetime'&&validID&&m.values.length===1&&Number.isSafeInteger(n)&&n>=0)
+     need(!v.paging?.next&&v.data.length===1&&m.name===metric&&m.period==='lifetime'&&validID&&m.values.length===1&&Number.isSafeInteger(n)&&n>=0)
      lines.push(metric+' = '+n)
     }catch{lines.push(metric+' · 觀看次數未核實'+detail)}
    }
