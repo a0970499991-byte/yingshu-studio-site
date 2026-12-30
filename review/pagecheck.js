@@ -76,7 +76,7 @@ async function read(user){
  const p=await get(user,page,{fields:'id,instagram_business_account{id,username}'})
  need(p.id===page&&/^\d{5,30}$/.test(p.instagram_business_account?.id)&&p.instagram_business_account.username==='brunch667')
  const ig=p.instagram_business_account.id
- const lines=['指定兩個帳號相符。僅顯示本次首批資料。']
+ const lines=['指定兩個帳號相符。僅顯示本次首批資料。','business_management '+(grants.data.some(x=>x.permission==='business_management'&&x.status==='granted')?'已授予':'未確認')]
  for(const isIG of [false]){
   const label=isIG?'Instagram':'Facebook'
   try{
@@ -139,7 +139,11 @@ el('login').onclick=()=>{
  window.FB.login(r=>{
   if(consumed||ended)return
   consumed=true
-  if(!safe()||Date.now()>=deadline||r?.status!=='connected'||!r.authResponse?.accessToken)return show('未完成有效授權')
+  const elapsed='（回傳耗時 '+Math.round((Date.now()-deadline+300000)/1000)+' 秒）'
+  if(!safe())return show('診斷頁來源或勾選狀態變動，停止')
+  if(Date.now()>=deadline)return show('超過五分鐘，停止'+elapsed)
+  if(r?.status!=='connected')return show((r?.status==='not_authorized'?'SDK 未授權':r?.status==='unknown'?'SDK 無法確認登入狀態':!r?.status?'SDK 未提供狀態':'SDK 其他非連線狀態')+elapsed)
+  if(typeof r.authResponse?.accessToken!=='string'||!r.authResponse.accessToken.trim())return show('SDK 已連線但缺少有效權杖'+elapsed)
   show('核對權限及測試帳號中')
   return read(r.authResponse.accessToken).catch(()=>{if(!ended)show(phase+' 未核實，已停止'+detail)})
  },{config_id:'1432009482132210'})
